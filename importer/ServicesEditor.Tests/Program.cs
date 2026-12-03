@@ -161,6 +161,29 @@ try
         Assert(d.Dirty && d.FilePath == path && d.SchemaPath == schemaPath);
         Assert(d.Root["metadata"]!["owner"]!.ToString() == "test");
     });
+    Test("Monitor-oneOf: gültige Varianten erzeugen keine Fehler anderer Varianten", () =>
+    {
+        var d = Load();
+        var service = d.Services.First().Value!;
+        service["monitoring"] = JsonNode.Parse("{\"monitors\":{\"tcp\":{\"type\":\"TCP\"},\"http\":{\"type\":\"HTTP\",\"http_request\":\"GET /\",\"response_codes\":[200]}}}");
+        Assert(d.Validate().Count == 0);
+        service["monitoring"]!["monitors"]!["existing_check"] = JsonNode.Parse("{\"existing_monitor\":\"mon_xy\"}");
+        Assert(d.Validate().Count == 0);
+        service["monitoring"]!["monitors"]!["existing_check"]!["type"] = "TCP";
+        Assert(d.Validate().Count > 0);
+        service["monitoring"]!["monitors"]!["existing_check"]!.AsObject().Remove("type");
+        service["monitoring"]!["mode"] = "shared";
+        Assert(d.Validate().Count > 0);
+        service["monitoring"]!.AsObject().Remove("mode");
+        var group = service["portgroups"]!.AsObject().First().Value!;
+        group["monitoring_by_port"] = JsonNode.Parse("{\"443\":{\"success_policy\":\"any\",\"monitors\":{\"tcp\":{\"type\":\"TCP\"}}}}");
+        Assert(d.Validate().Count == 0);
+        group["monitoring_by_port"]!["443"]!["monitors"] = new JsonObject();
+        Assert(d.Validate().Count > 0);
+        group.AsObject().Remove("monitoring_by_port");
+        service["monitoring"]!["monitors"]!["tcp"]!["http_request"] = "GET /";
+        Assert(d.Validate().Count > 0);
+    });
     Test("Appsettings: Erstanlage, letzter Schema-Pfad und unbekannte Einstellungen", () =>
     {
         string folder = Path.Combine(directory, "settings"); Directory.CreateDirectory(folder);

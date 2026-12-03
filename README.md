@@ -86,7 +86,8 @@ Die wichtigsten Einstellungen liegen in `manage-terraform.conf`, unter anderem:
 - `GIT_REMOTE_NAME`: Name des Git-Remotes, standardmäßig `origin`
 - `GIT_ACCESS_TOKEN` oder `GIT_USERNAME` / `GIT_PASSWORD`: GitLab-Anmeldung
 - `UPDATE_CHECK_ENABLED`: lokale Updatepruefung beim Programmstart aktivieren
-- `UPDATE_SOURCE_DIR`: Quellordner einer neueren Programmversion
+- `UPDATE_SOURCE_DIR`: Quellordner fuer Programm- und Template-Updates
+- `TEMP_DIR`: Basisordner fuer temporaere Git-Askpass-Dateien (Standard: `.tmp` im Skriptordner). Jede Programmsitzung erhaelt einen eigenen Unterordner, der beim Beenden entfernt wird. Der Basisordner muss fuer die Benutzer beschreibbar sein.
 - `GIT_GROUP_URL_NETSCALER`: Wurzelgruppe für alle NetScaler-Projekte
 - `GIT_GROUP_URL_ALTEON`: Wurzelgruppe für alle Alteon-Projekte
 - `GIT_GROUP_URL`: gemeinsamer Rückwärtskompatibilitäts-Fallback
@@ -100,6 +101,12 @@ Ist `UPDATE_SOURCE_DIR` gesetzt, vergleicht das Programm beim Start die dortige
 `SCRIPT_VERSION` und `SCRIPT_BUILD` mit der installierten Version. Eine neuere
 Version wird nur nach Bestaetigung uebernommen. `manage-terraform.conf` und
 `environments/` werden dabei nicht ueberschrieben.
+
+Unter „Projekte lokal verwalten“ kopiert „5) Update Templates“ den Inhalt von
+`<UPDATE_SOURCE_DIR>/template` nach `TEMPLATE_DIR`, unabhaengig von der
+Programmversion und `UPDATE_CHECK_ENABLED`. Gleichnamige Dateien werden
+ueberschrieben; zusaetzliche Dateien im Ziel bleiben erhalten. Bestehende
+Projekte werden dadurch nicht veraendert.
 
 Beim Erstellen einer Umgebung wird zuerst der ADC-Typ und danach das konkrete
 Template ausgewählt. Neben den Standardverzeichnissen `alteon` und `netscaler`

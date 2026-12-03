@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """JSON-Services standortabhängig in eine Terraform-tfvars-Datei importieren."""
 import argparse
+import copy
 from datetime import datetime, timezone
 import difflib
 import ipaddress
@@ -12,7 +13,7 @@ import re
 import shutil
 import tempfile
 
-__version__ = '1.0.0'
+__version__ = '1.3.0'
 
 LOG = logging.getLogger('importer')
 ROOT = Path(__file__).resolve().parent
@@ -29,13 +30,29 @@ def unique_object(pairs):
 
 def validate(value, schema, root, path='$'):
     """Validiert die vom mitgelieferten Schema verwendeten JSON-Schema-Regeln."""
+    if schema is True:
+        return
+    if schema is False:
+        raise ValueError(f'{path}: Wert ist nicht erlaubt')
+    if 'oneOf' in schema:
+        matching = 0
+        for variant in schema['oneOf']:
+            try:
+                validate(value, variant, root, path)
+                matching += 1
+            except ValueError:
+                pass
+        if matching != 1:
+            raise ValueError(f'{path}: Genau eine Schema-Variante muss passen (oneOf); gefunden: {matching}')
+    if 'const' in schema and value != schema['const']:
+        raise ValueError(f'{path}: Erwarteter Wert: {schema["const"]}')
     if '$ref' in schema:
         target = root
         for part in schema['$ref'].removeprefix('#/').split('/'):
             target = target[part]
         return validate(value, target, root, path)
     kind = schema.get('type')
-    expected = {'object': dict, 'array': list, 'string': str, 'integer': int}
+    expected = {'object': dict, 'array': list, 'string': str, 'integer': int, 'boolean': bool}
     if kind and (not isinstance(value, expected[kind]) or
                  (kind == 'integer' and isinstance(value, bool))):
         raise ValueError(f'{path}: Erwarteter Typ: {kind}')
@@ -90,6 +107,33 @@ def network(text):
     return ipaddress.IPv4Network(text, strict=True)
 
 
+def normalize_monitoring(binding, context):
+    """Normalisiert eine vollständige Monitorliste, ohne Eingabedaten zu verändern."""
+    schema = json.loads((ROOT / 'services.schema.json').read_text(encoding='utf-8'))
+    validate(binding, schema['$defs']['monitor_binding'], schema, context)
+    result = copy.deepcopy(binding)
+    result.setdefault('success_policy', 'all')
+    for name, monitor in result['monitors'].items():
+        if 'existing_monitor' in monitor:
+            continue
+        monitor.setdefault('interval_seconds', 5)
+        monitor.setdefault('timeout_seconds', 3)
+        monitor.setdefault('retries', 3)
+        if monitor['timeout_seconds'] >= monitor['interval_seconds']:
+            raise ValueError(f'{context}/{name}: timeout_seconds muss kleiner als interval_seconds sein')
+        if monitor['type'] != 'TCP':
+            monitor.setdefault('secure', False)
+            headers = monitor.get('headers', {})
+            normalized = {key.lower(): value for key, value in headers.items()}
+            if len(normalized) != len(headers):
+                raise ValueError(f'{context}/{name}: HTTP-Header mit unterschiedlicher Groß-/Kleinschreibung doppelt vergeben')
+            if headers:
+                monitor['headers'] = dict(sorted(normalized.items()))
+        if monitor['type'] == 'HTTP':
+            monitor['response_codes'] = sorted(monitor['response_codes'])
+    return result
+
+
 def convert(data, site, local_net, remote_net, override_lokalcheck=False):
     if local_net.overlaps(remote_net):
         raise ValueError('Lokaler und entfernter IP-Bereich überschneiden sich')
@@ -111,6 +155,9 @@ def convert(data, site, local_net, remote_net, override_lokalcheck=False):
         vips.add(vip)
         result = {key: service[key] for key in ('environment', 'stage')}
         result.update(cs_vip=vip, local_site=site, remote_site=remote_site, portgroups={})
+        if 'monitoring' in service:
+            result['monitoring'] = normalize_monitoring(service['monitoring'], name + '.monitoring')
+        monitoring_enabled = 'monitoring' in service or any(group.get('monitoring_by_port') for group in service['portgroups'].values())
         seen_ports = set()
         for group_name, group in service['portgroups'].items():
             context = f'{name}/{group_name}'
@@ -147,6 +194,17 @@ def convert(data, site, local_net, remote_net, override_lokalcheck=False):
             if not members['remote_members']:
                 LOG.warning('%s: Keine Remote-Mitglieder; Remote-Ressourcen werden nicht erzeugt', context)
             result['portgroups'][group_name] = {'ports': sorted(group['ports']), **members}
+            overrides = group.get('monitoring_by_port', {})
+            configured = {str(port) for port in group['ports']}
+            unknown = set(overrides) - configured
+            missing = configured - set(overrides) if monitoring_enabled and 'monitoring' not in service else set()
+            if unknown or missing:
+                raise ValueError(f'{context}: Monitoring-Portzuordnung; fehlt: {sorted(missing)}, fremde Ports: {sorted(unknown)}')
+            if 'monitoring_by_port' in group:
+                result['portgroups'][group_name]['monitoring_by_port'] = {
+                    port: normalize_monitoring(binding, f'{context}.monitoring_by_port.{port}')
+                    for port, binding in overrides.items()
+                }
             LOG.info('%s: %d Ports, %d lokal, %d remote', context, len(group['ports']),
                      len(members['local_members']), len(members['remote_members']))
         services[name] = result

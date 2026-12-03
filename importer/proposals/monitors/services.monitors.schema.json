@@ -1,0 +1,370 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/services.monitors.proposal.schema.json",
+  "title": "Services-Konfiguration – Monitor-Erweiterung",
+  "description": "Services mit Portgruppen, Mitgliedern und optionalen gemeinsamen oder portspezifischen Monitoren.",
+  "type": "object",
+  "required": [
+    "services"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "services": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/service"
+      }
+    }
+  },
+  "$defs": {
+    "ipv4": {
+      "type": "string",
+      "format": "ipv4"
+    },
+    "member": {
+      "type": "object",
+      "required": [
+        "server_name",
+        "server_ip"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "server_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "server_ip": {
+          "$ref": "#/$defs/ipv4"
+        }
+      }
+    },
+    "portgroup": {
+      "type": "object",
+      "required": [
+        "ports",
+        "members"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ports": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/member"
+          }
+        },
+        "monitoring_by_port": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/monitor_binding"
+          },
+          "description": "Portbezogene Überschreibungen innerhalb dieser Portgruppe. Ohne Eintrag gilt der Service-Standard. Einträge für fremde Ports sind nicht erlaubt."
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "required": [
+        "environment",
+        "stage",
+        "cs_vip_mz",
+        "cs_vip_wi",
+        "portgroups"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "type": "string",
+          "enum": [
+            "delete",
+            "add",
+            "modify"
+          ]
+        },
+        "servicetype": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fqdn": {
+          "type": "string"
+        },
+        "environment": {
+          "type": "string",
+          "enum": [
+            "e2a",
+            "e2p",
+            "e2t",
+            "etl"
+          ]
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "eng",
+            "kt",
+            "at",
+            "prod"
+          ]
+        },
+        "cs_vip_mz": {
+          "$ref": "#/$defs/ipv4"
+        },
+        "cs_vip_wi": {
+          "$ref": "#/$defs/ipv4"
+        },
+        "portgroups": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^portgroup[0-9]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/portgroup"
+          }
+        },
+        "monitoring": {
+          "$ref": "#/$defs/monitor_binding"
+        }
+      }
+    },
+    "monitor": {
+      "title": "Monitor",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "TCP"
+            },
+            "interval_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 5,
+              "description": "Prüfintervall in Sekunden. Der künftige Importer setzt den Standard explizit."
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3,
+              "description": "Antwort-Timeout in Sekunden; muss kleiner als interval_seconds sein."
+            },
+            "retries": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3
+            },
+            "destination_port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "Optional abweichender Zielport; ohne Angabe wird der jeweilige Service-Port geprüft."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "http_request",
+            "response_codes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "HTTP"
+            },
+            "interval_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 5,
+              "description": "Prüfintervall in Sekunden. Der künftige Importer setzt den Standard explizit."
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3,
+              "description": "Antwort-Timeout in Sekunden; muss kleiner als interval_seconds sein."
+            },
+            "retries": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3
+            },
+            "destination_port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "Optional abweichender Zielport; ohne Angabe wird der jeweilige Service-Port geprüft."
+            },
+            "secure": {
+              "type": "boolean",
+              "default": false,
+              "description": "TLS verwenden; wird nicht automatisch aus der Portnummer abgeleitet."
+            },
+            "headers": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9-]+$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[^\\r\\n]*$"
+              },
+              "description": "HTTP-Header, z. B. Host. Der Importer wandelt sie in customHeaders um."
+            },
+            "http_request": {
+              "type": "string",
+              "minLength": 1,
+              "description": "HTTP-Anfrage, z. B. GET /health"
+            },
+            "response_codes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "send",
+            "recv"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "HTTP-ECV"
+            },
+            "interval_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 5,
+              "description": "Prüfintervall in Sekunden. Der künftige Importer setzt den Standard explizit."
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3,
+              "description": "Antwort-Timeout in Sekunden; muss kleiner als interval_seconds sein."
+            },
+            "retries": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 3
+            },
+            "destination_port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "Optional abweichender Zielport; ohne Angabe wird der jeweilige Service-Port geprüft."
+            },
+            "secure": {
+              "type": "boolean",
+              "default": false,
+              "description": "TLS verwenden; wird nicht automatisch aus der Portnummer abgeleitet."
+            },
+            "headers": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[A-Za-z0-9-]+$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[^\\r\\n]*$"
+              },
+              "description": "HTTP-Header, z. B. Host. Der Importer wandelt sie in customHeaders um."
+            },
+            "send": {
+              "type": "string",
+              "minLength": 1,
+              "description": "HTTP-Anfrage für die Inhaltsprüfung, z. B. GET /ready"
+            },
+            "recv": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Erwartete Antwortzeichenfolge; keine reguläre Expression."
+            }
+          }
+        },
+        {
+          "title": "Vorhandenen Monitor verwenden",
+          "type": "object",
+          "required": [
+            "existing_monitor"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "existing_monitor": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,126}$",
+              "description": "Name eines bereits auf dem ADC vorhandenen Monitors. Es wird nur ein Binding angelegt; der Monitor wird nicht verwaltet."
+            }
+          }
+        }
+      ]
+    },
+    "monitor_set": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/monitor"
+      },
+      "description": "Lokale eindeutige Monitor-IDs als Schlüssel; mehrere Einträge auch gleichen Typs sind erlaubt."
+    },
+    "monitor_binding": {
+      "type": "object",
+      "required": [
+        "monitors"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "success_policy": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ],
+          "default": "all",
+          "description": "all: alle Monitore müssen UP sein; any: mindestens einer. Beim Import explizit in Gewichte und Schwellwert umzusetzen."
+        },
+        "monitors": {
+          "$ref": "#/$defs/monitor_set"
+        }
+      },
+      "title": "Monitoring",
+      "description": "Vollständige Monitorliste einschließlich success_policy; ein Port-Override ersetzt den Service-Standard vollständig."
+    }
+  }
+}

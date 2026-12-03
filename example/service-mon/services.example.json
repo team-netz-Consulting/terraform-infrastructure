@@ -1,0 +1,143 @@
+{
+  "services": {
+    "app-shared": {
+      "task": "add",
+      "fqdn": "app.example.org",
+      "environment": "e2p",
+      "stage": "prod",
+      "cs_vip_mz": "192.0.2.10",
+      "cs_vip_wi": "192.0.2.11",
+      "portgroups": {
+        "portgroup001": {
+          "ports": [
+            443,
+            8443
+          ],
+          "members": [
+            {
+              "server_name": "app-wi-01",
+              "server_ip": "198.51.100.10"
+            },
+            {
+              "server_name": "app-mz-01",
+              "server_ip": "203.0.113.10"
+            }
+          ]
+        }
+      },
+      "monitoring": {
+        "success_policy": "all",
+        "monitors": {
+          "tcp_connect": {
+            "type": "TCP",
+            "interval_seconds": 5,
+            "timeout_seconds": 3,
+            "retries": 3
+          },
+          "http_status": {
+            "type": "HTTP",
+            "secure": true,
+            "http_request": "GET /health",
+            "response_codes": [
+              200
+            ],
+            "headers": {
+              "Host": "app.example.org"
+            },
+            "interval_seconds": 5,
+            "timeout_seconds": 3,
+            "retries": 3
+          },
+          "http_content": {
+            "type": "HTTP-ECV",
+            "secure": true,
+            "send": "GET /ready",
+            "recv": "READY",
+            "headers": {
+              "Host": "app.example.org"
+            },
+            "interval_seconds": 5,
+            "timeout_seconds": 3,
+            "retries": 3
+          }
+        }
+      }
+    },
+    "app-per-port": {
+      "task": "add",
+      "fqdn": "app.example.org",
+      "environment": "e2p",
+      "stage": "prod",
+      "cs_vip_mz": "192.0.2.12",
+      "cs_vip_wi": "192.0.2.13",
+      "portgroups": {
+        "portgroup001": {
+          "ports": [
+            443,
+            8443
+          ],
+          "members": [
+            {
+              "server_name": "app-wi-01",
+              "server_ip": "198.51.100.10"
+            },
+            {
+              "server_name": "app-mz-01",
+              "server_ip": "203.0.113.10"
+            }
+          ],
+          "monitoring_by_port": {
+            "443": {
+              "success_policy": "all",
+              "monitors": {
+                "tcp_connect": {
+                  "type": "TCP",
+                  "interval_seconds": 5,
+                  "timeout_seconds": 3,
+                  "retries": 3
+                },
+                "http_status": {
+                  "type": "HTTP",
+                  "secure": true,
+                  "http_request": "GET /health",
+                  "response_codes": [
+                    200
+                  ],
+                  "headers": {
+                    "Host": "app.example.org"
+                  },
+                  "interval_seconds": 5,
+                  "timeout_seconds": 3,
+                  "retries": 3
+                },
+                "http_content": {
+                  "type": "HTTP-ECV",
+                  "secure": true,
+                  "send": "GET /ready",
+                  "recv": "READY",
+                  "headers": {
+                    "Host": "app.example.org"
+                  },
+                  "interval_seconds": 5,
+                  "timeout_seconds": 3,
+                  "retries": 3
+                }
+              }
+            },
+            "8443": {
+              "success_policy": "all",
+              "monitors": {
+                "tcp_connect": {
+                  "type": "TCP",
+                  "interval_seconds": 5,
+                  "timeout_seconds": 3,
+                  "retries": 3
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

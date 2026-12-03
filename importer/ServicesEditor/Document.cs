@@ -10,7 +10,7 @@ public sealed class ServiceDocument
 {
     private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
     public string SchemaPath { get; private set; }
-    public const string Version = "1.1.2";
+    public const string Version = "1.4.0";
     private byte[]? originalHash;
     public JsonObject Root { get; private set; } = new() { ["services"] = new JsonObject() };
     public JsonObject Services => (JsonObject)Root["services"]!;
@@ -161,6 +161,7 @@ public sealed class ServiceDocument
             OutputFormat = OutputFormat.Hierarchical,
             RequireFormatValidation = true
         });
+        if (result.IsValid) return Array.Empty<string>();
         var errors = new List<string>();
         Collect(result, errors);
         return errors.Distinct().ToArray();
@@ -168,6 +169,7 @@ public sealed class ServiceDocument
 
     private static void Collect(EvaluationResults result, List<string> errors)
     {
+        if (result.IsValid) return;
         if (result.Errors is not null)
             foreach (var error in result.Errors)
                 errors.Add($"{(result.InstanceLocation.ToString() is "" ? "/" : result.InstanceLocation)} [{error.Key}]: {error.Value}");

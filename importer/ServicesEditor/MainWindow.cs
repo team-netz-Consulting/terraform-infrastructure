@@ -29,7 +29,7 @@ public sealed class MainWindow : Window
         document = new ServiceDocument(schemaPath);
         this.settings = settings;
         if (startupNotice is not null) Opened += async (_, _) => await Message("Hinweis", startupNotice);
-        Title = "Services JSON Editor 1.1.2";
+        Title = "Services JSON Editor 1.4.0";
         Width = 1250; Height = 900; MinWidth = 900; MinHeight = 650;
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,6,220,Auto"), Margin = new Thickness(12) };
         var toolbar = Row(
@@ -132,7 +132,7 @@ public sealed class MainWindow : Window
     }
     private void UpdateStatus()
     {
-        Title = $"{(document.Dirty ? "* " : "")}{Path.GetFileName(document.FilePath) ?? "Neues Dokument"} – Services JSON Editor 1.1.2";
+        Title = $"{(document.Dirty ? "* " : "")}{Path.GetFileName(document.FilePath) ?? "Neues Dokument"} – Services JSON Editor 1.4.0";
         status.Text = $"{document.FilePath ?? "Noch nicht gespeichert"}  |  {document.Services.Count} Services{(document.Dirty ? "  |  Ungespeicherte Änderungen" : "")}\nSchema: {document.SchemaPath}";
     }
     private void Validate()

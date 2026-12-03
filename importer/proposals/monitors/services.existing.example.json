@@ -1,0 +1,41 @@
+{
+  "services": {
+    "app-existing": {
+      "task": "add",
+      "fqdn": "app.example.org",
+      "environment": "e2p",
+      "stage": "prod",
+      "cs_vip_mz": "192.0.2.10",
+      "cs_vip_wi": "192.0.2.11",
+      "portgroups": {
+        "portgroup001": {
+          "ports": [
+            443,
+            8443
+          ],
+          "members": [
+            {
+              "server_name": "app-wi-01",
+              "server_ip": "198.51.100.10"
+            },
+            {
+              "server_name": "app-mz-01",
+              "server_ip": "203.0.113.10"
+            }
+          ]
+        }
+      },
+      "monitoring": {
+        "success_policy": "all",
+        "monitors": {
+          "existing_check": {
+            "existing_monitor": "mon_xy"
+          },
+          "tcp_check": {
+            "type": "TCP"
+          }
+        }
+      }
+    }
+  }
+}

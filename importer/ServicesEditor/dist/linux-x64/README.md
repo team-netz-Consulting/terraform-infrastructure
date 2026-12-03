@@ -1,4 +1,4 @@
-# Services JSON Editor 1.1.2
+# Services JSON Editor 1.4.0
 
 Desktop-Editor in C# mit Avalonia für Windows und Linux. Er bearbeitet die
 Services-Dateien des Importers, ohne Terraform auszuführen.
@@ -130,7 +130,7 @@ dotnet run --project importer/ServicesEditor.Tests -c Release
 ```
 
 Ausgaben: `importer/ServicesEditor/dist/<Ziel>/` und
-`importer/ServicesEditor/dist/services-editor-1.1.2-<Ziel>.zip`.
+`importer/ServicesEditor/dist/services-editor-1.4.0-<Ziel>.zip`.
 Die Einzeldatei-Veröffentlichung entpackt native Bibliotheken beim Start in das
 plattformübliche temporäre .NET-Verzeichnis. Dafür ist ein beschreibbarer
 Benutzer-/Tempbereich erforderlich. Kein Native-AOT-Build.
@@ -139,6 +139,15 @@ Der Windows-Build wird unter Linux erzeugt. Eine abschließende Prüfung der
 Windows-Dateidialoge, Darstellung und Ausführung muss auf Windows erfolgen.
 
 ## Versionshistorie
+
+- **1.4.0 (2026-11-19):** Externes Monitor-Schema um `existing_monitor` als reine
+  Referenz erweitert; gemischte Listen im JSON-Dialog bearbeitbar und prüfbar.
+
+- **1.3.0 (2026-11-19):** Monitor-Schema ohne `mode`: gemeinsamer `monitoring`-
+  Standard am Service und vollständige `monitoring_by_port`-Overrides je Portgruppe.
+
+- **1.2.0 (2026-11-19):** Externes Schema um gemeinsame/portspezifische Monitore
+  erweitert; `oneOf`-Fehlerauswertung korrigiert. Bearbeitung über den JSON-Dialog.
 
 - **1.1.2 (2026-11-19):** Letzten Schema-Pfad in `appsettings.json` speichern,
   beim Start wiederherstellen und auf fehlende Dateien hinweisen.

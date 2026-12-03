@@ -71,3 +71,38 @@ Tests:
 ```bash
 python3 -m unittest discover -s importer -p 'test_*.py'
 ```
+
+## Monitore (Importer 1.3.0)
+
+Der optionale Service-Block `monitoring` beschreibt gemeinsame Monitore für alle
+Ports aller Portgruppen. Innerhalb einer Portgruppe überschreibt
+`monitoring_by_port.<Port>` diesen Standard vollständig – Monitorliste und
+`success_policy`. Ohne Override wird geerbt; ohne Service-Standard müssen bei
+aktiviertem Monitoring alle Ports einzeln in ihrer Gruppe abgedeckt sein.
+`monitoring_by_port: {}` überschreibt nichts. Leere Listen und fremde Ports sind
+Fehler. Die bisherige `mode`-Eigenschaft entfällt.
+
+Mehrere TCP-, HTTP- oder HTTP-ECV-Monitore sind möglich. Das aktive Schema enthält
+die typabhängigen Parameter. Der Importer setzt Standards, prüft die gruppenbezogene
+Portzuordnung und `Timeout < Intervall` und überträgt Standards und Overrides
+unvermischt in die Service-/Portgruppen-Blöcke. Die Eingabe wird nicht verändert.
+
+Diese tfvars-Struktur benötigt die neue [Vorlage `example/service-mon`](../example/service-mon/README.md).
+Die bestehende Vorlage `example/vserver` unterstützt den neuen `monitoring`-Block
+nicht. Daher beim Import das `--output` explizit auf die neue Vorlage oder eine
+daraus abgeleitete Umgebung setzen. Ohne jegliche Monitoring-Konfiguration bleibt
+die Ausgabe kompatibel zum bisherigen Schema.
+
+Die globale Deduplizierung sowie Namensbildung und Monitor-Bindings übernimmt
+Terraform. Gleiche Konfigurationen benötigen auch bei verschiedenen lokalen
+Monitor-IDs nur ein ADC-Objekt. Die endgültigen Namen werden noch abgestimmt;
+zunächst sind stabile technische Namen mit separaten Overrides implementiert.
+
+Beispiele und ausführliche Regeln stehen in der README der neuen Vorlage.
+
+Ein Monitor kann mit `{ "existing_monitor": "mon_xy" }` auf ein vorhandenes
+ADC-Objekt verweisen. Der Importer übernimmt diese Referenz unverändert und setzt
+keine Definitionsparameter ein. Der Name muss auf dem ADC bereits existieren.
+Neue Definitionen und Referenzen dürfen in derselben Liste vorkommen; Terraform
+verwaltet bei Referenzen ausschließlich die Bindings. Ein Beispiel steht in
+`example/service-mon/services.existing.example.json`.

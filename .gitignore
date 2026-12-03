@@ -1,3 +1,4 @@
 environments/
 local-terraform.conf
 /manage-terraform.conf
+/.tmp/

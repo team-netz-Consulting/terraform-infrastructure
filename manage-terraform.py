@@ -7,6 +7,14 @@ gedacht und laeuft unter Linux und Windows (Python 3 vorausgesetzt).
 
 # Versionshistorie
 # -----------------------------------------------------------------------------
+# Version: 0.4.4
+# Build:   20261203-001
+# Changes:
+#   - Menuepunkt "Update Templates" kopiert UPDATE_SOURCE_DIR/template nach TEMPLATE_DIR.
+#   - Git-Askpass-Dateien in getrennten temporaeren Ordnern je Programmsitzung abgelegt.
+#   - TEMP_DIR fuer den temporaeren Basisordner ergaenzt (Standard: Skriptordner/.tmp).
+#   - Temporaere Askpass-Ordner werden beim Beenden entfernt.
+#
 # Version: 0.4.3
 # Build:   20261118-001
 # Changes:
@@ -109,9 +117,13 @@ from typing import Dict, List, Optional, Tuple
 from urllib import error, parse, request
 
 
-SCRIPT_VERSION = "0.4.3"
-SCRIPT_BUILD = "20261118-001"
+SCRIPT_VERSION = "0.4.4"
+SCRIPT_BUILD = "20261203-001"
 SCRIPT_CHANGELOG = (
+    "Menuepunkt Update Templates kopiert UPDATE_SOURCE_DIR/template nach TEMPLATE_DIR.",
+    "Git-Askpass-Dateien werden je Programmsitzung in einem eigenen temporaeren Ordner abgelegt.",
+    "TEMP_DIR konfiguriert den temporaeren Basisordner (Standard: Skriptordner/.tmp).",
+    "Temporaere Askpass-Ordner werden beim Beenden entfernt.",
     "Geklonte Projekte werden automatisch als aktive Umgebung gespeichert.",
     "Lokale Management-Konfiguration aus Git entfernt; Beispielvorlage ergaenzt.",
     "Vorhandene manage-terraform.conf bleibt bei lokalen Updates erhalten.",
@@ -139,6 +151,7 @@ class TerraformManager:
             os.environ.get("TERRAFORM_MANAGER_CONFIG", self.script_dir / "manage-terraform.conf")
         )
         self.askpass_script: Optional[Path] = None
+        self.askpass_temp_dir: Optional[Path] = None
         self.alteon_credentials_set = False
         self.netscaler_credentials_set = False
         self.config: Dict[str, str] = {}
@@ -153,6 +166,7 @@ class TerraformManager:
             "ENVIRONMENTS_DIR": "${ROOT_DIR}/environments",
             "UPDATE_CHECK_ENABLED": "true",
             "UPDATE_SOURCE_DIR": "",
+            "TEMP_DIR": str(self.script_dir / ".tmp"),
             "ENVIRONMENT_FOLDER_STRUCTURE": "master_develop",
             "MASTER_BRANCH": "master",
             "DEVELOP_BRANCH": "develop",
@@ -322,11 +336,10 @@ class TerraformManager:
         return out
 
     def cleanup_git_askpass(self) -> None:
-        if self.askpass_script and self.askpass_script.exists():
-            try:
-                self.askpass_script.unlink()
-            except OSError:
-                pass
+        if self.askpass_temp_dir:
+            shutil.rmtree(self.askpass_temp_dir, ignore_errors=True)
+            self.askpass_temp_dir = None
+        self.askpass_script = None
 
     def save_config(self) -> None:
         ordered_keys = [
@@ -335,6 +348,7 @@ class TerraformManager:
             "ENVIRONMENTS_DIR",
             "UPDATE_CHECK_ENABLED",
             "UPDATE_SOURCE_DIR",
+            "TEMP_DIR",
             "ENVIRONMENT_FOLDER_STRUCTURE",
             "MASTER_BRANCH",
             "DEVELOP_BRANCH",
@@ -928,7 +942,11 @@ class TerraformManager:
         username = self.config["GIT_USERNAME"] or "oauth2"
         password = self.config["GIT_ACCESS_TOKEN"] or self.config["GIT_PASSWORD"]
 
-        temp_dir = Path(tempfile.gettempdir())
+        if self.askpass_temp_dir is None:
+            temp_root = Path(self.config.get("TEMP_DIR") or self.script_dir / ".tmp").expanduser().resolve()
+            temp_root.mkdir(parents=True, exist_ok=True)
+            self.askpass_temp_dir = Path(tempfile.mkdtemp(prefix="git-askpass-", dir=temp_root))
+        temp_dir = self.askpass_temp_dir
         if os.name == "nt":
             script_path = temp_dir / "terraform_manager_git_askpass.cmd"
             script_content = "\n".join(
@@ -2770,6 +2788,29 @@ class TerraformManager:
 
         self.pause()
 
+    def update_templates(self) -> None:
+        self.print_heading("Update Templates")
+        configured_source = self.config.get("UPDATE_SOURCE_DIR", "").strip()
+        if not configured_source:
+            print("Bitte UPDATE_SOURCE_DIR in der Konfiguration setzen.")
+            self.pause()
+            return
+        source = (Path(configured_source).expanduser() / "template").resolve()
+        destination = Path(self.config["TEMPLATE_DIR"]).expanduser().resolve()
+        if not source.is_dir():
+            print(f"Template-Quelle ist kein Verzeichnis: {source}")
+        elif source == destination or source in destination.parents or destination in source.parents:
+            print("Template-Quelle und Ziel duerfen sich nicht ueberlappen.")
+        else:
+            print(f"Quelle: {source}")
+            print(f"Ziel:   {destination}")
+            try:
+                shutil.copytree(source, destination, dirs_exist_ok=True)
+                print("Templates wurden aktualisiert. Gleichnamige Dateien wurden ueberschrieben.")
+            except OSError as exc:
+                print(f"Template-Update fehlgeschlagen (Dateien eventuell teilweise kopiert): {exc}")
+        self.pause()
+
     def show_environment_management_menu(self) -> None:
         while True:
             self.print_header()
@@ -2779,6 +2820,7 @@ class TerraformManager:
             print("2) Bestehende Projekt loeschen")
             print("3) Bestehende Projekte anzeigen")
             print("4) Projekt aus GitLab klonen")
+            print("5) Update Templates")
             print("0) Zurueck")
             print()
 
@@ -2791,6 +2833,8 @@ class TerraformManager:
                 self.show_environments()
             elif choice == "4":
                 self.clone_environment_from_gitlab()
+            elif choice == "5":
+                self.update_templates()
             elif choice == "0":
                 return
             else:

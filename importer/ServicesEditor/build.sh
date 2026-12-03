@@ -12,7 +12,7 @@ for target in "${targets[@]}"; do
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
         -p:DebugType=None -p:DebugSymbols=false
     cp "$editor_dir/README.md" "$output_dir/README.md"
-    python3 - "$output_dir" "$editor_dir/dist/services-editor-1.1.2-$target.zip" <<'PY'
+    python3 - "$output_dir" "$editor_dir/dist/services-editor-1.4.0-$target.zip" <<'PY'
 import hashlib
 import pathlib
 import sys
@@ -22,7 +22,7 @@ for symbols in source.rglob('*.pdb'):
     symbols.unlink()
 with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as archive:
     for path in sorted(source.rglob('*')):
-        if path.is_file():
+        if path.is_file() and not any(part.startswith(".nfs") for part in path.relative_to(source).parts):
             archive.write(path, path.relative_to(source))
 archive_path = pathlib.Path(sys.argv[2])
 checksum = hashlib.sha256(archive_path.read_bytes()).hexdigest()
