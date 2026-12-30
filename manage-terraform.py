@@ -7,6 +7,14 @@ gedacht und laeuft unter Linux und Windows (Python 3 vorausgesetzt).
 
 # Versionshistorie
 # -----------------------------------------------------------------------------
+# Version: 0.4.5
+# Build:   20261229-001
+# Changes:
+#   - GitLab-Projektlisten und Klonen bei fehlenden Rechten einer Provider-Gruppe ermoeglicht.
+#   - Fehlende oder leere Provider-Gruppen werden ohne Fallback uebersprungen.
+#   - API-Zugriffsfehler je Gruppe gemeldet und Netzwerk-Timeouts abgefangen.
+#   - Regressionstests fuer unabhaengige GitLab-Gruppenabfragen ergaenzt.
+#
 # Version: 0.4.4
 # Build:   20261203-001
 # Changes:
@@ -117,9 +125,13 @@ from typing import Dict, List, Optional, Tuple
 from urllib import error, parse, request
 
 
-SCRIPT_VERSION = "0.4.4"
-SCRIPT_BUILD = "20261203-001"
+SCRIPT_VERSION = "0.4.5"
+SCRIPT_BUILD = "20261229-001"
 SCRIPT_CHANGELOG = (
+    "GitLab-Projektlisten und Klonen funktionieren auch bei fehlenden Rechten einer Provider-Gruppe.",
+    "Fehlende oder leere Provider-Gruppen werden ohne Fallback uebersprungen.",
+    "API-Zugriffsfehler werden je Gruppe gemeldet und Netzwerk-Timeouts abgefangen.",
+    "Regressionstests fuer unabhaengige GitLab-Gruppenabfragen ergaenzt.",
     "Menuepunkt Update Templates kopiert UPDATE_SOURCE_DIR/template nach TEMPLATE_DIR.",
     "Git-Askpass-Dateien werden je Programmsitzung in einem eigenen temporaeren Ordner abgelegt.",
     "TEMP_DIR konfiguriert den temporaeren Basisordner (Standard: Skriptordner/.tmp).",
@@ -219,8 +231,8 @@ class TerraformManager:
         cfg["DEVELOP_BRANCH"] = cfg.get("DEVELOP_BRANCH", "develop") or "develop"
         cfg["GIT_REMOTE_NAME"] = cfg.get("GIT_REMOTE_NAME", "origin") or "origin"
         cfg["GIT_GROUP_URL"] = cfg.get("GIT_GROUP_URL", "https://gitlab.team-netz.net/team-netz") or "https://gitlab.team-netz.net/team-netz"
-        cfg["GIT_GROUP_URL_NETSCALER"] = cfg.get("GIT_GROUP_URL_NETSCALER", "") or cfg["GIT_GROUP_URL"]
-        cfg["GIT_GROUP_URL_ALTEON"] = cfg.get("GIT_GROUP_URL_ALTEON", "") or cfg["GIT_GROUP_URL"]
+        cfg["GIT_GROUP_URL_NETSCALER"] = cfg["GIT_GROUP_URL_NETSCALER"].strip() if "GIT_GROUP_URL_NETSCALER" in raw else ""
+        cfg["GIT_GROUP_URL_ALTEON"] = cfg["GIT_GROUP_URL_ALTEON"].strip() if "GIT_GROUP_URL_ALTEON" in raw else ""
         cfg["GIT_REMOTE_URL"] = cfg.get(
             "GIT_REMOTE_URL",
             "https://github.com/team-netz-Consulting/terraform-infrastructure.git",
@@ -272,7 +284,6 @@ class TerraformManager:
 
         for key in (
             "MASTER_BRANCH", "DEVELOP_BRANCH", "GIT_REMOTE_NAME", "GIT_GROUP_URL",
-            "GIT_GROUP_URL_NETSCALER", "GIT_GROUP_URL_ALTEON",
         ):
             if not self.config[key].strip():
                 errors.append(f"{key} darf nicht leer sein.")
@@ -280,7 +291,7 @@ class TerraformManager:
         if not parse.urlsplit(self.config["GIT_GROUP_URL"]).scheme:
             errors.append(f"GIT_GROUP_URL ist keine gueltige URL: {self.config['GIT_GROUP_URL']}")
         for key in ("GIT_GROUP_URL_NETSCALER", "GIT_GROUP_URL_ALTEON"):
-            if not parse.urlsplit(self.config[key]).scheme:
+            if self.config[key] and not parse.urlsplit(self.config[key]).scheme:
                 errors.append(f"{key} ist keine gueltige URL: {self.config[key]}")
         if self.config["GIT_REMOTE_URL"] and not parse.urlsplit(self.config["GIT_REMOTE_URL"]).scheme:
             errors.append(f"GIT_REMOTE_URL ist keine gueltige URL: {self.config['GIT_REMOTE_URL']}")
@@ -824,7 +835,7 @@ class TerraformManager:
         except error.HTTPError as exc:
             content = exc.read().decode("utf-8", errors="replace")
             return ApiResult(exc.code, content)
-        except error.URLError as exc:
+        except (error.URLError, TimeoutError, OSError) as exc:
             return ApiResult(0, str(exc))
 
     @staticmethod
@@ -836,6 +847,8 @@ class TerraformManager:
 
     def get_gitlab_group_response(self, provider: Optional[str] = None) -> Optional[dict]:
         group_path = self.get_gitlab_group_path(provider)
+        if not group_path:
+            return None
         encoded_group = parse.quote(group_path, safe="")
         result = self.api_request(f"/groups/{encoded_group}")
         if result.status_code != 200:
@@ -1137,7 +1150,11 @@ class TerraformManager:
 
         projects: List[dict] = []
         seen_ids: set[int] = set()
+        successful_groups = 0
         for provider in ("alteon", "netscaler"):
+            if not self.get_provider_gitlab_group_url(provider):
+                print(f"{provider}: Keine GitLab-Gruppe konfiguriert; wird uebersprungen.")
+                continue
             encoded_group = parse.quote(self.get_gitlab_group_path(provider), safe="")
             page = 1
             while True:
@@ -1153,10 +1170,15 @@ class TerraformManager:
                     },
                 )
                 if result.status_code != 200:
-                    return None
+                    print(f"{provider}: GitLab-Projekte konnten nicht gelesen werden "
+                          f"(HTTP {result.status_code}); Gruppe wird uebersprungen.")
+                    break
                 payload = self.parse_json(result.body)
                 if not isinstance(payload, list):
-                    return None
+                    print(f"{provider}: Ungueltige GitLab-Antwort; Gruppe wird uebersprungen.")
+                    break
+                if page == 1:
+                    successful_groups += 1
                 for item in payload:
                     if not isinstance(item, dict):
                         continue
@@ -1171,6 +1193,8 @@ class TerraformManager:
                 if len(payload) < 100:
                     break
                 page += 1
+        if not successful_groups:
+            return None
         return sorted(projects, key=lambda item: str(item.get("path_with_namespace", "")))
 
     def list_gitlab_projects(self) -> None:

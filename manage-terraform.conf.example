@@ -11,6 +11,7 @@ MASTER_BRANCH="master"
 DEVELOP_BRANCH="develop"
 GIT_REMOTE_NAME="origin"
 GIT_GROUP_URL="https://gitlab.example.com/beispielgruppe"
+# Provider-Gruppen: leer lassen oder weglassen zum Deaktivieren.
 GIT_GROUP_URL_NETSCALER="https://gitlab.example.com/beispielgruppe/netscaler"
 GIT_GROUP_URL_ALTEON="https://gitlab.example.com/beispielgruppe/alteon"
 GIT_REMOTE_URL="https://github.com/example/terraform-infrastructure.git"

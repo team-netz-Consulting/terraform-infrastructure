@@ -88,9 +88,9 @@ Die wichtigsten Einstellungen liegen in `manage-terraform.conf`, unter anderem:
 - `UPDATE_CHECK_ENABLED`: lokale Updatepruefung beim Programmstart aktivieren
 - `UPDATE_SOURCE_DIR`: Quellordner fuer Programm- und Template-Updates
 - `TEMP_DIR`: Basisordner fuer temporaere Git-Askpass-Dateien (Standard: `.tmp` im Skriptordner). Jede Programmsitzung erhaelt einen eigenen Unterordner, der beim Beenden entfernt wird. Der Basisordner muss fuer die Benutzer beschreibbar sein.
-- `GIT_GROUP_URL_NETSCALER`: Wurzelgruppe für alle NetScaler-Projekte
-- `GIT_GROUP_URL_ALTEON`: Wurzelgruppe für alle Alteon-Projekte
-- `GIT_GROUP_URL`: gemeinsamer Rückwärtskompatibilitäts-Fallback
+- `GIT_GROUP_URL_NETSCALER`: Wurzelgruppe für alle NetScaler-Projekte (optional; leer oder fehlend deaktiviert die Gruppe)
+- `GIT_GROUP_URL_ALTEON`: Wurzelgruppe für alle Alteon-Projekte (optional; leer oder fehlend deaktiviert die Gruppe)
+- `GIT_GROUP_URL`: allgemeine GitLab-Gruppe und Basis für die API-URL
 - `GIT_REMOTE_URL`: separates Git-Remote des Hauptprojekts (GitHub)
 - `TERRAFORM_TARGET_BRANCH`: aktueller Zielbranch, `develop` oder `master`
 - `ACTIVE_ENVIRONMENT`: aktuell ausgewaehlte Umgebung
@@ -292,3 +292,6 @@ Terraform State sollte nicht direkt in diesem Repository verwaltet werden. Fuer 
 ## Lizenz
 
 Das Skript und die Projektdateien stehen unter der Apache License 2.0.
+
+GitLab-Projektlisten und die Auswahl zum Klonen bleiben bei Zugriffsfehlern einer
+Provider-Gruppe für die andere Gruppe verfügbar. Fehler werden je Gruppe angezeigt.
